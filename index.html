@@ -1,489 +1,541 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
 
-<meta charset="utf-8">
-<meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+  <title>Ruckus Unleashed &amp; ZoneDirector Firmware Selector</title>
 
-<title>Ruckus Unleashed &amp; ZoneDirector Firmware Selector</title>
+  <meta name="description" content="Ruckus Unleashed AP to Firmware mapping">
+  <meta name="keywords" content="ruckus, unleashed, switch, access point, wifi, firmware">
+  <meta name="author" content="Karthikeyan Krish">
+  <meta name="viewport" content="width=device-width">
 
-<meta name="description" content="Ruckus Unleashed AP to Firmware mapping">
-<meta name="keywords" content="ruckus, unleashed, switch, access point, wifi, firmware" />
-<meta name="author" content="Karthikeyan Krish">
+  <link rel="stylesheet" href="css/style.css">
 
-<meta name="viewport" content="width=device-width">
-<link rel="stylesheet" href="css/style.css">
-<link rel="stylesheet" href="css/sunburst.css">
-<link rel="stylesheet" href="css/filtrify.css">
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script src="js/filtrify.min.js"></script>
 
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script src="js/filtrify.min.js"></script>
-<script src="https://unpkg.com/isotope-layout@3/dist/isotope.pkgd.min.js"></script>
+  <script>
+    $(function () {
+      var $container = $("#container");
+      var activePlatform = "all";
+      var lastQuery = {};
+      var lastMatch = null;
 
-<style>
-/**** Isotope Filtering- ****/
+      function parseModels(attr) {
+        return (attr || "")
+          .split(",")
+          .map(function (s) { return s.trim().toLowerCase(); })
+          .filter(Boolean);
+      }
 
-.isotope-item {
-  z-index: 2;
-}
+      function getLiPlatform($li) {
+        var explicit = ($li.attr("data-platform") || "").trim().toLowerCase();
+        if (explicit === "unleashed" || explicit === "zonedirector") return explicit;
+        var title = ($li.find("strong").first().text() || $li.text() || "").toLowerCase();
+        return title.indexOf("zonedirector") !== -1 ? "zonedirector" : "unleashed";
+      }
 
-.isotope-hidden.isotope-item {
-  pointer-events: none;
-  z-index: 1;
-}
+      function applyModelFilter(query, match) {
+        lastQuery = query || {};
+        lastMatch = match;
 
-/**** Isotope CSS3 transitions ****/
+        var selected = [];
+        var category, tags, i;
 
-.isotope,
-.isotope .isotope-item {
-  -webkit-transition-duration: 0.8s;
-     -moz-transition-duration: 0.8s;
-      -ms-transition-duration: 0.8s;
-       -o-transition-duration: 0.8s;
-          transition-duration: 0.8s;
-}
-
-.isotope {
-  -webkit-transition-property: height, width;
-     -moz-transition-property: height, width;
-      -ms-transition-property: height, width;
-       -o-transition-property: height, width;
-          transition-property: height, width;
-}
-
-.isotope .isotope-item {
-  -webkit-transition-property: -webkit-transform, opacity;
-     -moz-transition-property:    -moz-transform, opacity;
-      -ms-transition-property:     -ms-transform, opacity;
-       -o-transition-property:         top, left, opacity;
-          transition-property:         transform, opacity;
-}
-
-/**** disabling Isotope CSS3 transitions ****/
-
-.isotope.no-transition,
-.isotope.no-transition .isotope-item,
-.isotope .isotope-item.no-transition {
-  -webkit-transition-duration: 0s;
-     -moz-transition-duration: 0s;
-      -ms-transition-duration: 0s;
-       -o-transition-duration: 0s;
-          transition-duration: 0s;
-}
-</style>
-
-<script type="text/javascript">
-
-$(function() {
-    
-    var container = $("#container");
-    
-    container.isotope({
-        itemSelector : 'ul#container > li',
-        layoutMode : 'fitRows'
-    });
-    
-    var ft = $.filtrify("container", "placeHolder", {
-        hide     : false,
-        callback : function ( query, match, mismatch ) {
-            container.isotope({ filter : $(match) });
-			if ( !mismatch.length ) {
-				// $("div#reset").hide();
-				$("#legend").html("<i>Viewing all Versions.</i>");
-			} else {
-				// $("div#reset").show();
-				var category, tags, i, tag, legend = "<h4>Viewing:</h4>";
-				for ( category in query ) {
-					tags = query[category];
-					if ( tags.length ) {
-						legend += "<p><span>" + category + ":</span>";
-						for ( i = 0; i < tags.length; i++ ) {
-							tag = tags[i];
-							legend += "<em>" + tag + "</em>";
-						};
-						legend += "</p>";
-					};
-				};
-				legend += "<p><i>" + match.length + " version" + (match.length !== 1 ? "s" : "") + " found. ↓</i></p>";
-				$("#legend").html( legend );
-			};
+        for (category in lastQuery) {
+          tags = lastQuery[category];
+          if (Array.isArray(tags)) {
+            for (i = 0; i < tags.length; i++) {
+              var t = String(tags[i] || "").trim().toLowerCase();
+              if (t && selected.indexOf(t) === -1) selected.push(t);
+            }
+          }
         }
+
+        var matchSet = new Set(lastMatch || []);
+        var counts = { all: 0, unleashed: 0, zonedirector: 0 };
+        var visibleCount = 0;
+
+        $container.find("> li").each(function () {
+          var $li = $(this);
+          var platform = getLiPlatform($li);
+          var supported = parseModels($li.attr("data-AP-Model"));
+          var matchesModel = selected.length
+            ? selected.every(function (req) { return supported.indexOf(req) !== -1; })
+            : (!lastMatch || !lastMatch.length || matchSet.has(this));
+
+          $li.toggleClass("is-filtered-out", !matchesModel);
+
+          if (matchesModel) {
+            counts.all += 1;
+            counts[platform] += 1;
+          }
+
+          var matchesTab = (activePlatform === "all") || (platform === activePlatform);
+          var isVisible = matchesModel && matchesTab;
+          $li.toggleClass("is-tab-hidden", !isVisible);
+          if (isVisible) visibleCount += 1;
+        });
+
+        $(".fw-tab__count[data-count-for='all']").text(counts.all);
+        $(".fw-tab__count[data-count-for='unleashed']").text(counts.unleashed);
+        $(".fw-tab__count[data-count-for='zonedirector']").text(counts.zonedirector);
+
+        if (!selected.length) {
+          $("#reset").hide();
+          $("#legend").html("<i>No filters. Showing all Versions.</i>");
+        } else {
+          $("#reset").show();
+          var tabLabel = activePlatform === "all"
+            ? ""
+            : " in <em>" + (activePlatform === "zonedirector" ? "ZoneDirector" : "Unleashed") + "</em>";
+          var legend = "<h4>Viewing (must support all selected):</h4><p><span>ap model:</span>";
+          for (i = 0; i < selected.length; i++) {
+            legend += "<em>" + selected[i] + "</em>";
+          }
+          legend += "</p><p><i>" + visibleCount + " version" + (visibleCount !== 1 ? "s" : "") + " found" + tabLabel + ". &darr;</i></p>";
+          $("#legend").html(legend);
+        }
+
+        $("#headerCardCount").text(
+          selected.length
+            ? visibleCount + " of " + $container.find("> li").length + " releases"
+            : $container.find("> li").length + " releases"
+        );
+      }
+
+      $("#platformTabs").on("click", ".fw-tab", function () {
+        var $btn = $(this);
+        activePlatform = $btn.data("platform") || "all";
+        $("#platformTabs .fw-tab")
+          .removeClass("is-active")
+          .attr("aria-selected", "false");
+        $btn.addClass("is-active").attr("aria-selected", "true");
+        applyModelFilter(lastQuery, lastMatch);
+      });
+
+      var ft = $.filtrify("container", "placeHolder", {
+        hide: false,
+        callback: function (query, match) {
+          applyModelFilter(query, match);
+        }
+      });
+
+      $("#reset span").on("click", function () {
+        ft.reset();
+        applyModelFilter({}, null);
+      });
     });
+  </script>
 
-	$("div#reset span").click(function() {
-		ft.reset();
-	});
-});
-
-</script>
-
-<style>
-	@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300&display=swap');
-</style>
-
-<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "646c82f141da49e39aa605946e035ee7"}'></script><!-- End Cloudflare Web Analytics -->
+  <!-- Cloudflare Web Analytics -->
+  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "646c82f141da49e39aa605946e035ee7"}'></script>
 </head>
 <body>
-<!--[if lt IE 7]><p class=chromeframe>Your browser is <em>ancient!</em> <a href="http://browsehappy.com/">Upgrade to a different browser</a> or <a href="http://www.google.com/chromeframe/?redirect=true">install Google Chrome Frame</a> to experience this site.</p><![endif]-->
+  <!--[if lt IE 7]><p class="chromeframe">Your browser is <em>ancient!</em> <a href="http://browsehappy.com/">Upgrade to a different browser</a> or <a href="http://www.google.com/chromeframe/?redirect=true">install Google Chrome Frame</a> to experience this site.</p><![endif]-->
 
-<div id="header" role="banner">
-<h1>RUCKUS Unleashed &amp; ZoneDirector</h1>
+  <header id="header" class="site-header" role="banner">
+    <div class="site-header__inner">
+      <div class="site-header__brand">
+        <span class="site-header__eyebrow">Karthikeyan Krish</span>
+        <h1>Unleashed &amp; ZoneDirector Firmware Selector</h1>
+      </div>
+      <div class="site-header__meta">
+        <span id="headerCardCount" class="site-header__pill">Loading releases…</span>
+        <a class="site-header__link" href="https://support.ruckuswireless.com/" target="_blank" rel="noopener">Support Portal</a>
+      </div>
+    </div>
+  </header>
 
-<!--<p>by the same author of <a href="http://luis-almeida.github.com/jPages/">jPages</a>, <i>Luís Almeida</i></p>-->
-</div>
+  <div id="main" role="main">
+    <div id="content" class="demo">
+      <p>Select AP/ZD models here</p>
 
-<div id="main" role="main">
-<div id="content" class="demo">
+      <div id="placeHolder"></div>
+      <div id="reset" style="display: none;"><span>reset</span></div>
+      <div id="legend"><i>No filters. Showing all Versions.</i></div>
 
-<h2>AP/ZD/Firmware Selector</h2>
-<p>Select AP/ZD models here</p>
-<div id="placeHolder"></div>
-<div id="reset" style="display: none;"><span>reset</span></div>
-<div id="legend"><i>No filters. Showing all Versions.</i></div>
-<ul id="container">
+      <div id="platformTabs" class="fw-tabs" role="tablist" aria-label="Filter matching versions by platform">
+        <button type="button" class="fw-tab is-active" data-platform="all" role="tab" aria-selected="true">
+          All <span class="fw-tab__count" data-count-for="all">0</span>
+        </button>
+        <button type="button" class="fw-tab" data-platform="unleashed" role="tab" aria-selected="false">
+          Unleashed <span class="fw-tab__count" data-count-for="unleashed">0</span>
+        </button>
+        <button type="button" class="fw-tab" data-platform="zonedirector" role="tab" aria-selected="false">
+          ZoneDirector <span class="fw-tab__count" data-count-for="zonedirector">0</span>
+        </button>
+      </div>
 
-<li data-AP-Model="Dedicated Master(R770/R850/R750), R770, R670, R850, R750, R650, R550, R575, R350, R350e, H670, H550, H350, T350c, T350d, T350se, T670, T750, T750se, ICX7XXX, ICX8XXX">
-	<strong>Unleashed 200.19 MR </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/6007'>What's New</a>
-	<img src="https://s3.amazonaws.com/ruckus-support/public/product_family_images/19/thumb/Line-Art-RUCKUS-Icons_Unleashed.png">
-	<i>Scales up to to 128 APs and 8 switches with 2048 clients. Starting from 200.15, 150 APs and 16 Switches with 4000 clients supported in Dedicated Master mode.</i></br>
-	<i>Supports AP Models R770, R670, R850, R750, R650, R550, R575, R350, H670, H550, H350, T350c, T350d, T350se, T670, T750, T750se</i></br>
-	<i>Supports Switches ICX7xxx and ICX8xxx Series</i></br>
-	<i>In gateway mode, a maximum of 50 APs and 1,028 clients are supported</i>
-</li>
+      <ul id="container">
+        <li data-AP-Model="Dedicated Master(R770/R850/R750), R770, R670, R850, R750, R650, R550, R575, R350, R350e, H670, H550, H350, T350c, T350d, T350se, T670, T750, T750se, ICX7XXX, ICX8XXX">
+          <strong>Unleashed 200.19 MR </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/6007">What's New</a>
+          <img src="img/unl-logo.png" alt="Unleashed icon">
+          <i>Scales up to 128 APs and 8 switches with 2048 clients. Starting from 200.15, 150 APs and 16 Switches with 4000 clients supported in Dedicated Master mode.</i><br>
+          <i>Supports AP Models R770, R670, R850, R750, R650, R550, R575, R350, H670, H550, H350, T350c, T350d, T350se, T670, T750, T750se</i><br>
+          <i>Supports Switches ICX7xxx and ICX8xxx Series</i><br>
+          <i>In gateway mode, a maximum of 50 APs and 1,028 clients are supported</i>
+        </li>
 
-<li data-AP-Model="Dedicated Master(R770/R850/R750), R770, R670, R850, R750, R650, R550, R350, R350e, H550, H350, T350c, T350d, T350se, T670, T750, T750se, ICX7XXX, ICX8XXX">
-	<strong>Unleashed 200.18 </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/5540'>What's New</a>
-	<img src="https://www.ruckusnetworks.com/globalassets/digizuite/925332-ruckus-unleashed-app-icon-hero.png">
-	<i>Scales up to to 128 APs and 8 switches with 2048 clients. Starting from 200.15, 150 APs and 16 Switches with 4000 clients supported in Dedicated Master mode.</i></br>
-	<i>Supports AP Models R770, R670, R850, R750, R650, R550, R350, H550, H350, T350c, T350d, T350se, T670, T750, T750se</i></br>
-	<i>Supports Switches ICX7xxx and ICX8xxx Series</i></br>
-	<i>In gateway mode, a maximum of 50 APs and 1,028 clients are supported</i>
-</li>
+        <li data-AP-Model="Dedicated Master(R770/R850/R750), R770, R670, R850, R750, R650, R550, R350, R350e, H550, H350, T350c, T350d, T350se, T670, T750, T750se, ICX7XXX, ICX8XXX">
+          <strong>Unleashed 200.18 </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/5540">What's New</a>
+          <img src="img/unl-logo.png" alt="Unleashed icon">
+          <i>Scales up to 128 APs and 8 switches with 2048 clients. Starting from 200.15, 150 APs and 16 Switches with 4000 clients supported in Dedicated Master mode.</i><br>
+          <i>Supports AP Models R770, R670, R850, R750, R650, R550, R350, H550, H350, T350c, T350d, T350se, T670, T750, T750se</i><br>
+          <i>Supports Switches ICX7xxx and ICX8xxx Series</i><br>
+          <i>In gateway mode, a maximum of 50 APs and 1,028 clients are supported</i>
+        </li>
 
-<li data-AP-Model="Dedicated Master(R770/R850/R750), R770, R670, R850, R750, R650, R550, R350, R350e, H550, H350, T350c, T350d, T350se, T750, T750se, ICX7XXX, ICX8200">
-	<strong>Unleashed 200.17 </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/4930'>What's New</a>
-	<img src="https://www.ruckusnetworks.com/globalassets/digizuite/925332-ruckus-unleashed-app-icon-hero.png">
-	<i>Scales up to to 128 APs and 8 switches with 2048 clients. Starting from 200.15, 150 APs and 16 Switches with 4000 clients supported in Dedicated Master mode.</i></br>
-	<i>Supports AP Models R770, R670, R850, R750, R650, R550, R350, H550, H350, T350c, T350d, T350se, T750, T750se</i></br>
-	<i>Supports Switches ICX7000 and ICX8000 Series</i></br>
-	<i>In gateway mode, a maximum of 50 APs and 1,028 clients are supported</i>
-</li>
-	
-<li data-AP-Model="Dedicated Master(R770/R850/R750), R770, R850, R750, R650, R550, R350, R350e, H550, H350, T350c, T350d, T350se, T750, T750se, ICX7XXX, ICX8200">
-	<strong>Unleashed 200.16 </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/4852'>What's New</a>
-	<img src="https://www.ruckusnetworks.com/globalassets/digizuite/925332-ruckus-unleashed-app-icon-hero.png">
-	<i>Scales up to to 128 APs and 8 switches with 2048 clients. Starting from 200.15, 150 APs and 16 Switches with 4000 clients supported in Dedicated Master mode.</i></br>
-  <i>Wi-Fi 5 AP support removed</i></br>
-	<i>Supports AP Models H350, H550, R350, R350e, R550,  R650, R750, R850, T350c, T350d, T350se, T750, T750se</i></br>
-	<i>Supports Switches ICX7000 and ICX8000 Series</i></br>
-	<i>In gateway mode, a maximum of 50 APs and 1,028 clients are supported</i>
-</li>
+        <li data-AP-Model="Dedicated Master(R770/R850/R750), R770, R670, R850, R750, R650, R550, R350, R350e, H550, H350, T350c, T350d, T350se, T750, T750se, ICX7XXX, ICX8200">
+          <strong>Unleashed 200.17 </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/4930">What's New</a>
+          <img src="img/unl-logo.png" alt="Unleashed icon">
+          <i>Scales up to 128 APs and 8 switches with 2048 clients. Starting from 200.15, 150 APs and 16 Switches with 4000 clients supported in Dedicated Master mode.</i><br>
+          <i>Supports AP Models R770, R670, R850, R750, R650, R550, R350, H550, H350, T350c, T350d, T350se, T750, T750se</i><br>
+          <i>Supports Switches ICX7000 and ICX8000 Series</i><br>
+          <i>In gateway mode, a maximum of 50 APs and 1,028 clients are supported</i>
+        </li>
 
-<li data-AP-Model="Dedicated Master(R850/R750), H320, H350, H510, H550, R320, R350, R350e, R510, R550, R610, R650, R710, R720, R750, R850, M510, T310c, T310d, T310n, T310s, T350c, T350se, T610, T610s, T710, R650, T710s, T750, T750se, C110, E510, ICX7000">
-	<strong>Unleashed 200.15 </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/4679'>What's New</a>
-	<img src="https://www.ruckusnetworks.com/globalassets/digizuite/925332-ruckus-unleashed-app-icon-hero.png">
-  	<i>Scales up to to 128 APs and 8 switches with 2048 clients. Starting from 200.15, 150 APs and 16 Switches with 4000 clients supported in Dedicated Master mode.</i></br> 
-  <i>No new AP models released</i></br>
-	<i>Supports AP Models H320, H350, H510, H550, R320, R350, R350e, R510, R550, R610, R650, R710, R720, R750, R850, M510, T310c, T310d, T310n, T310s, T350c, T350se, T610, T610s, T710, T710s, T750, T750se, C110, E510</i></br>
-	<i>Supports Switches ICX7000 Series</i></br>
-	<i>In gateway mode, a maximum of 50 APs and 1,028 clients are supported</i>
-</li>
-	
-<li data-AP-Model="Dedicated Master(R850/R750), H320, H350, H510, H550, R320, R350, R510, R550, R610, R650, R710, R720, R750, R850, M510, T310c, T310d, T310n, T310s, T350c, T350se, T610, T610s, T710, T710s, T750, T750se, C110, E510, ICX7000">
-	<strong>Unleashed 200.14 </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/4423'>What's New</a>
-	<img src="https://www.ruckusnetworks.com/globalassets/digizuite/925332-ruckus-unleashed-app-icon-hero.png">
-	<i>Scales up to 128 APs and 8 Switches. 2000 clients</i></br>
-	<i>No new AP models released</i></br>
-	<i>Supports AP Models H320, H350, H510, H550, R320, R350, R510, R550, R610, R650, R710, R720, R750, R850, M510, T310c, T310d, T310n, T310s, T350c, T350se, T610, T610s, T710, T670, T710s, T750, T750se, C110, E510</i></br>
-	<i>Supports Switches ICX7000 Series</i></br>
-	<i>In gateway mode, a maximum of 50 APs and 1,028 clients are supported</i>
-</li>
-	
-<li data-AP-Model="Dedicated Master(R850/R750), H320, H350, H510, H550, R320, R350, R510, R550, R610, R650, R710, R720, R750, R850, M510, T310c, T310d, T310n, T310s, T350c, T350se, T610, T610s, T710, T710s, T750, T750se, C110, E510, ICX7000">
-	<strong>Unleashed 200.13 </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/4108'>What's New</a>
-	<img src="https://www.ruckusnetworks.com/globalassets/digizuite/925332-ruckus-unleashed-app-icon-hero.png">
-	<i>Scales upto 128 APs and 8 Switches. 2000 clients</i></br>
-	<i>Dedicated Master support introduced</i></br>
-	<i>Supports AP Models H320, H350, H510, H550, R320, R350, R510, R550, R610, R650, R710, R720, R750, R850, M510, T310c, T310d, T310n, T310s, T350c, T350se, T610, T610s, T710, T710s, T750, T750se, C110, E510</i></br>
-	<i>Supports Switches ICX7000 Series</i></br>
-	<i>In gateway mode, a maximum of 50 APs and 1,028 clients are supported</i>
-</li>
-	
-<li data-AP-Model="H320, H350, H510, H550, R320, R350, R510, R550, R610, R650, R710, R720, R750, R850, M510, T310c, T310d, T310n, T310s, T350c, T350se, T610, T610s, T710, T710s, T750, T750se, C110, E510, ICX7000">
-	<strong>Unleashed 200.12 </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/4324'>What's New</a>
-	<img src="img/unl-logo.png">
-	<i>Scales upto 128 APs and 8 Switches. 2000 clients</i></br>
-	<i>New AP models added - H350 and T350SE</i></br>
-	<i>Supports AP Models H320, H350, H510, H550, R320, R350, R510, R550, R610, R650, R710, R720, R750, R850, M510, T310c, T310d, T310n, T310s, T350c, T350se, T610, T610s, T710, T710s, T750, T750se, C110, E510</i></br>
-	<i>Supports Switches ICX7000 Series</i></br>
-	<i>In gateway mode, a maximum of 50 APs and 1,028 clients are supported</i>
-</li>
+        <li data-AP-Model="Dedicated Master(R770/R850/R750), R770, R850, R750, R650, R550, R350, R350e, H550, H350, T350c, T350d, T350se, T750, T750se, ICX7XXX, ICX8200">
+          <strong>Unleashed 200.16 </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/4852">What's New</a>
+          <img src="img/unl-logo.png" alt="Unleashed icon">
+          <i>Scales up to 128 APs and 8 switches with 2048 clients. Starting from 200.15, 150 APs and 16 Switches with 4000 clients supported in Dedicated Master mode.</i><br>
+          <i>Wi-Fi 5 AP support removed</i><br>
+          <i>Supports AP Models H350, H550, R350, R350e, R550, R650, R750, R850, T350c, T350d, T350se, T750, T750se</i><br>
+          <i>Supports Switches ICX7000 and ICX8000 Series</i><br>
+          <i>In gateway mode, a maximum of 50 APs and 1,028 clients are supported</i>
+        </li>
 
-<li data-AP-Model="H320, H510, H550, R320, R350, R510, R550, R610, R650, R710, R720, R750, R850, M510, T310c, T310d, T310n, T310s, T350c, T610, T610s, T710, T710s, T750, T750se, C110, E510, ICX7000">
-	<strong>Unleashed 200.11 </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/3951'>What's New</a>
-	<img src="img/unl-logo.png">
-	<i>Scales upto 128 APs and 8 Switches. 2000 clients</i></br>
-	<i>Expected to support AP Models H550, R350, T350 Series</i></br>
-	<i>Supports AP Models H320, H510, H550, R320, R350, R510, R550, R610, R650, R710, R720, R750, R850, M510, T310c, T310d, T310n, T310s, T350c, T610, T610s, T710, T710s, T750, T750se, C110, E510</i></br>
-	<i>Supports Switches ICX7000 Series</i></br>
-	<i>In gateway mode, a maximum of 50 APs and 1,028 clients are supported</i>
-</li>
-	
-<li data-AP-Model="C110, E510, H320, T310c, H510, T310d, M510, T310n, R320, T310s, R510, T610, R550, T610s, R610, T710, R650, T710s, R710, T750, R720, R750, R850, T750se, ICX7000">
-	<strong>Unleashed 200.10 </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/3756'>What's New</a>
-	<img src="img/unl-logo.png">
-	<i>Scales upto 128 APs and 8 Switches. 2000 clients</i></br>
-	<i>Supports AP Models C110, E510, H320, T310c, H510, T310d, M510, T310n, R320, T310s, R510, T610, R550, T610s, R610, T710, R650, T710s, R710, T750, R720, R750, R850, T750se</i></br>
-	<i>Supports Switches ICX7000 Series</i></br>
-	<i>In gateway mode, a maximum of 50 APs and 1,028 clients are supported</i>
-</li>
+        <li data-AP-Model="Dedicated Master(R850/R750), H320, H350, H510, H550, R320, R350, R350e, R510, R550, R610, R650, R710, R720, R750, R850, M510, T310c, T310d, T310n, T310s, T350c, T350se, T610, T610s, T710, T710s, T750, T750se, C110, E510, ICX7000">
+          <strong>Unleashed 200.15 </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/4679">What's New</a>
+          <img src="img/unl-logo.png" alt="Unleashed icon">
+          <i>Scales up to 128 APs and 8 switches with 2048 clients. Starting from 200.15, 150 APs and 16 Switches with 4000 clients supported in Dedicated Master mode.</i><br>
+          <i>No new AP models released</i><br>
+          <i>Supports AP Models H320, H350, H510, H550, R320, R350, R350e, R510, R550, R610, R650, R710, R720, R750, R850, M510, T310c, T310d, T310n, T310s, T350c, T350se, T610, T610s, T710, T710s, T750, T750se, C110, E510</i><br>
+          <i>Supports Switches ICX7000 Series</i><br>
+          <i>In gateway mode, a maximum of 50 APs and 1,028 clients are supported</i>
+        </li>
 
-<li data-AP-Model="C110, E510, H320, T310c, H510, T310d, M510, T310n, R320, T310s, R510, T610, R550, T610s, R610, T710, R650, T710s, R710, T750, R720, R750, R850, ICX7000">
-	<strong>Unleashed 200.9 </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/3439'>What's New</a>
-	<a href='https://support.ruckuswireless.com/documents/3439-ruckus-unleashed-200-9-ga-what-s-new'><img src="img/unl-logo.png"></a>
-	<i>Scales upto 128 APs and 8 Switches. 2000 clients</i></br>
-	<i>Supports AP Models C110, E510, H320, T310c, H510, T310d, M510, T310n, R320, T310s, R510, T610, R550, T610s, R610, T710, R650, T710s, R710, T750, R720, R750, R850</i></br>
-	<i>Supports Switches ICX7000 Series</i></br>
-	<i>In gateway mode, a maximum of 50 APs and 1,028 clients are supported</i>
-</li>
+        <li data-AP-Model="Dedicated Master(R850/R750), H320, H350, H510, H550, R320, R350, R510, R550, R610, R650, R710, R720, R750, R850, M510, T310c, T310d, T310n, T310s, T350c, T350se, T610, T610s, T710, T670, T710s, T750, T750se, C110, E510, ICX7000">
+          <strong>Unleashed 200.14 </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/4423">What's New</a>
+          <img src="img/unl-logo.png" alt="Unleashed icon">
+          <i>Scales up to 128 APs and 8 Switches. 2000 clients</i><br>
+          <i>No new AP models released</i><br>
+          <i>Supports AP Models H320, H350, H510, H550, R320, R350, R510, R550, R610, R650, R710, R720, R750, R850, M510, T310c, T310d, T310n, T310s, T350c, T350se, T610, T610s, T710, T670, T710s, T750, T750se, C110, E510</i><br>
+          <i>Supports Switches ICX7000 Series</i><br>
+          <i>In gateway mode, a maximum of 50 APs and 1,028 clients are supported</i>
+        </li>
 
-<li data-AP-Model="C110, E510, H320, T310c, H510, T310d, M510, T310n, R320, T310s, R510, T610, R610, T610s, R710, T710, R720, T710s, R750, ICX7000">
-	<strong>Unleashed 200.8 </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/3126'>What's New</a>
-	<img src="img/unl-logo.png">
-	<i>Scales upto 128 APs and 8 Switches. 2000 clients</i></br>
-	<i>Supports AP Models C110, E510, H320, T310c, H510, T310d, M510, T310n, R320, T310s, R510, T610, R550, T610s, R610, T710, R650, T710s, R710, T750, R720, R750, R850</i></br>
-	<i>Introducing ICX Switch monitoring and basic configuration support. Supports Switches ICX7000 Series</i></br>
-	<i>In gateway mode, a maximum of 50 APs and 1,028 clients are supported</i>
-</li>
+        <li data-AP-Model="Dedicated Master(R850/R750), H320, H350, H510, H550, R320, R350, R510, R550, R610, R650, R710, R720, R750, R850, M510, T310c, T310d, T310n, T310s, T350c, T350se, T610, T610s, T710, T710s, T750, T750se, C110, E510, ICX7000">
+          <strong>Unleashed 200.13 </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/4108">What's New</a>
+          <img src="img/unl-logo.png" alt="Unleashed icon">
+          <i>Scales upto 128 APs and 8 Switches. 2000 clients</i><br>
+          <i>Dedicated Master support introduced</i><br>
+          <i>Supports AP Models H320, H350, H510, H550, R320, R350, R510, R550, R610, R650, R710, R720, R750, R850, M510, T310c, T310d, T310n, T310s, T350c, T350se, T610, T610s, T710, T710s, T750, T750se, C110, E510</i><br>
+          <i>Supports Switches ICX7000 Series</i><br>
+          <i>In gateway mode, a maximum of 50 APs and 1,028 clients are supported</i>
+        </li>
 
-<li data-AP-Model="C110, E510, H320, T300, H510, T300e, M510, T301n, R310, T301s, R320, T310c, R500, T310d, R510, T310n, R600, T310s, R610, T610, R710, T610s, R720, T710, T710s">
-	<strong>Unleashed 200.7 802.11ac wave 1 and 2 - 50 APs only </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/2683'>What's New</a>
-	<img src="img/unl-logo.png">
-	<i>Scales upto 50 APs and 1024 clients</i></br>
-	<i>Supports AP Models C110, E510, H320, T300, H510, T300e, M510, T301n, R310, T301s, R320, T310c, R500, T310d, R510, T310n, R600, T310s, R610, T610, R710, T610s, R720, T710, T710s</i>
-</li>
+        <li data-AP-Model="H320, H350, H510, H550, R320, R350, R510, R550, R610, R650, R710, R720, R750, R850, M510, T310c, T310d, T310n, T310s, T350c, T350se, T610, T610s, T710, T710s, T750, T750se, C110, E510, ICX7000">
+          <strong>Unleashed 200.12 </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/4324">What's New</a>
+          <img src="img/unl-logo.png" alt="Unleashed icon">
+          <i>Scales upto 128 APs and 8 Switches. 2000 clients</i><br>
+          <i>New AP models added - H350 and T350SE</i><br>
+          <i>Supports AP Models H320, H350, H510, H550, R320, R350, R510, R550, R610, R650, R710, R720, R750, R850, M510, T310c, T310d, T310n, T310s, T350c, T350se, T610, T610s, T710, T710s, T750, T750se, C110, E510</i><br>
+          <i>Supports Switches ICX7000 Series</i><br>
+          <i>In gateway mode, a maximum of 50 APs and 1,028 clients are supported</i>
+        </li>
 
-<li data-AP-Model="C110, E510, H320, H510, M510, R320, T310c, T310d, R510, T310n, T310s, R610, T610, R710, T610s, R720, T710, T710s">
-	<strong>Unleashed 200.7 802.11ac wave2 only - 128 APs </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/2683'>What's New</a>
-	<img src="img/unl-logo.png">
-	<i>Scales upto 128 APs and 2000 clients</i></br>
-	<i>Supports AP Models C110, E510, H320, H510, M510, R320, T310c, T310d, R510, T310n, T310s, R610, T610, R710, T610s, R720, T710, T710s</i></br>
-	<i>In gateway mode, a maximum of 50 APs and 1,028 clients are supported</i>
-</li>
+        <li data-AP-Model="H320, H510, H550, R320, R350, R510, R550, R610, R650, R710, R720, R750, R850, M510, T310c, T310d, T310n, T310s, T350c, T610, T610s, T710, T710s, T750, T750se, C110, E510, ICX7000">
+          <strong>Unleashed 200.11 </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/3951">What's New</a>
+          <img src="img/unl-logo.png" alt="Unleashed icon">
+          <i>Scales upto 128 APs and 8 Switches. 2000 clients</i><br>
+          <i>Expected to support AP Models H550, R350, T350 Series</i><br>
+          <i>Supports AP Models H320, H510, H550, R320, R350, R510, R550, R610, R650, R710, R720, R750, R850, M510, T310c, T310d, T310n, T310s, T350c, T610, T610s, T710, T710s, T750, T750se, C110, E510</i><br>
+          <i>Supports Switches ICX7000 Series</i><br>
+          <i>In gateway mode, a maximum of 50 APs and 1,028 clients are supported</i>
+        </li>
 
-<li data-AP-Model="C110, T300, E510, T300e, H320, T301n, H510, T301s, R310, T310c, R500, T310d, R510, T310n, R600, T310s, R610, T610, R710, T610s, R720, T710, T710s">
-	<strong>Unleashed 200.6 </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/2279'>What's New</a>
-	<img src="img/unl-logo.png">
-	<i>Scales upto 25 Access Points and 512 concurrent clients</i></br>
-	<i>Supports AP Models C110, T300, E510, T300e, H320, T301n, H510, T301s, R310, T310c, R500, T310d, R510, T310n, R600, T310s, R610, T610, R710, T610s, R720, T710, T710s</i>
-</li>
+        <li data-AP-Model="C110, E510, H320, T310c, H510, T310d, M510, T310n, R320, T310s, R510, T610, R550, T610s, R610, T710, R650, T710s, R710, T750, R720, R750, R850, T750se, ICX7000">
+          <strong>Unleashed 200.10 </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/3756">What's New</a>
+          <img src="img/unl-logo.png" alt="Unleashed icon">
+          <i>Scales upto 128 APs and 8 Switches. 2000 clients</i><br>
+          <i>Supports AP Models C110, E510, H320, T310c, H510, T310d, M510, T310n, R320, T310s, R510, T610, R550, T610s, R610, T710, R650, T710s, R710, T750, R720, R750, R850, T750se</i><br>
+          <i>Supports Switches ICX7000 Series</i><br>
+          <i>In gateway mode, a maximum of 50 APs and 1,028 clients are supported</i>
+        </li>
 
-<li data-AP-Model="H320, H510, R310, R500, R510, R600, R610, R710, R720, T300, T300e, T301n, T301s, T610, T610s, T710, T710s">
-	<strong>Unleashed 200.5 </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/2033'>What's New</a>
-	<img src="img/unl-logo.png">
-	<i>Scales upto 25 Access Points and 512 concurrent clients</i></br>
-	<i>Supports AP Models H320, H510, R310, R500, R510, R600, R610, R710, R720, T300, T300e, T301n, T301s, T610, T610s, T710, T710s</i>
-</li>
+        <li data-AP-Model="C110, E510, H320, T310c, H510, T310d, M510, T310n, R320, T310s, R510, T610, R550, T610s, R610, T710, R650, T710s, R710, T750, R720, R750, R850, ICX7000">
+          <strong>Unleashed 200.9 </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/3439">What's New</a>
+          <img src="img/unl-logo.png" alt="Unleashed icon">
+          <i>Scales upto 128 APs and 8 Switches. 2000 clients</i><br>
+          <i>Supports AP Models C110, E510, H320, T310c, H510, T310d, M510, T310n, R320, T310s, R510, T610, R550, T610s, R610, T710, R650, T710s, R710, T750, R720, R750, R850</i><br>
+          <i>Supports Switches ICX7000 Series</i><br>
+          <i>In gateway mode, a maximum of 50 APs and 1,028 clients are supported</i>
+        </li>
 
-<li data-AP-Model="R310, R500, R510, H510, R600, R610, R710, T300, T300e, T301n, T301s, T710, T710s">
-	<strong>Unleashed 200.4 </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/1670'>What's New</a>
-	<img src="img/unl-logo.png">
-	<i>Scales upto 25 Access Points and 512 concurrent clients</i></br>
-	<i>Supports AP Models R310, R500, R510, H510, R600, R610, R710, T300, T300e, T301n, T301s, T710, T710s</i>
-</li>
+        <li data-AP-Model="C110, E510, H320, T310c, H510, T310d, M510, T310n, R320, T310s, R510, T610, R610, T610s, R710, T710, R720, T710s, R750, ICX7000">
+          <strong>Unleashed 200.8 </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/3126">What's New</a>
+          <img src="img/unl-logo.png" alt="Unleashed icon">
+          <i>Scales upto 128 APs and 8 Switches. 2000 clients</i><br>
+          <i>Supports AP Models C110, E510, H320, T310c, H510, T310d, M510, T310n, R320, T310s, R510, T610, R610, T610s, R710, T710, R720, T710s, R750, R850</i><br>
+          <i>Introducing ICX Switch monitoring and basic configuration support. Supports Switches ICX7000 Series</i><br>
+          <i>In gateway mode, a maximum of 50 APs and 1,028 clients are supported</i>
+        </li>
 
-<li data-AP-Model="R310, R500, R510, H510, R600, R710, T300, T300e, T301n, T301s, T710, T710s">
-	<strong>Unleashed 200.3 </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/1294'>What's New</a>
-	<img src="img/unl-logo.png">
-	<i>Scales upto 25 Access Points and 512 concurrent clients</i></br>
-	<i>Supports AP Models R310, R500, R510, H510, R600, R710, T300, T300e, T301n, T301s, T710, T710s</i>
-</li>
+        <li data-AP-Model="C110, E510, H320, T300, H510, T300e, M510, T301n, R310, T301s, R320, T310c, R500, T310d, R510, T310n, R600, T310s, R610, T610, R710, T610s, R720, T710, T710s">
+          <strong>Unleashed 200.7 802.11ac wave 1 and 2 - 50 APs only </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/2683">What's New</a>
+          <img src="img/unl-logo.png" alt="Unleashed icon">
+          <i>Scales upto 50 APs and 1024 clients</i><br>
+          <i>Supports AP Models C110, E510, H320, T300, H510, T300e, M510, T301n, R310, T301s, R320, T310c, R500, T310d, R510, T310n, R600, T310s, R610, T610, R710, T610s, R720, T710, T710s</i>
+        </li>
 
-<li data-AP-Model="R710, R310, R500, R600, T710, T710s, T300, T300e, T301n, T301s">
-	<strong>Unleashed 200.2 </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/1167'>What's New</a>
-	<img src="img/unl-logo.png">
-	<i>Scales upto 25 Access Points and 512 concurrent clients</i></br>
-	<i>Supports AP Models R710, R310, R500, R600, T710, T710s, T300, T300e, T301n, T301s</i>
-</li>
+        <li data-AP-Model="C110, E510, H320, H510, M510, R320, T310c, T310d, R510, T310n, T310s, R610, T610, R710, T610s, R720, T710, T710s">
+          <strong>Unleashed 200.7 802.11ac wave2 only - 128 APs </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/2683">What's New</a>
+          <img src="img/unl-logo.png" alt="Unleashed icon">
+          <i>Scales upto 128 APs and 2000 clients</i><br>
+          <i>Supports AP Models C110, E510, H320, H510, M510, R320, T310c, T310d, R510, T310n, T310s, R610, T610, R710, T610s, R720, T710, T710s</i><br>
+          <i>In gateway mode, a maximum of 50 APs and 1,028 clients are supported</i>
+        </li>
 
-<li data-AP-Model="R310, R500, R600, T300, T300e, T301n, T301s">
-	<strong>Unleashed 200.1 </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/906'>What's New</a>
-	<img src="img/unl-logo.png">
-	<i>Scales upto 25 APs and 512 clients</i></br>
-	<i>Supports AP Models R310, R500, R600, T300, T300e, T301n, T301s</i>
-</li>
+        <li data-AP-Model="C110, T300, E510, T300e, H320, T301n, H510, T301s, R310, T310c, R500, T310d, R510, T310n, R600, T310s, R610, T610, R710, T610s, R720, T710, T710s">
+          <strong>Unleashed 200.6 </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/2279">What's New</a>
+          <img src="img/unl-logo.png" alt="Unleashed icon">
+          <i>Scales upto 25 Access Points and 512 concurrent clients</i><br>
+          <i>Supports AP Models C110, T300, E510, T300e, H320, T301n, H510, T301s, R310, T310c, R500, T310d, R510, T310n, R600, T310s, R610, T610, R710, T610s, R720, T710, T710s</i>
+        </li>
 
-<li data-AP-Model="R500, R600">
-	<strong>Unleashed 200.0 </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/849-ruckus-wireless-unleashed-200-0-ga-release-notes'>Release Notes</a>
-	<img src="img/unl-logo.png">
-	<i>Scales upto 25 APs and 512 clients</i></br>
-	<i>Supports AP Models R500, R600</i>
-</li>
+        <li data-AP-Model="H320, H510, R310, R500, R510, R600, R610, R710, R720, T300, T300e, T301n, T301s, T610, T610s, T710, T710s">
+          <strong>Unleashed 200.5 </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/2033">What's New</a>
+          <img src="img/unl-logo.png" alt="Unleashed icon">
+          <i>Scales upto 25 Access Points and 512 concurrent clients</i><br>
+          <i>Supports AP Models H320, H510, R310, R500, R510, R600, R610, R710, R720, T300, T300e, T301n, T301s, T610, T610s, T710, T710s</i>
+        </li>
 
+        <li data-AP-Model="R310, R500, R510, H510, R600, R610, R710, T300, T300e, T301n, T301s, T710, T710s">
+          <strong>Unleashed 200.4 </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/1670">What's New</a>
+          <img src="img/unl-logo.png" alt="Unleashed icon">
+          <i>Scales upto 25 Access Points and 512 concurrent clients</i><br>
+          <i>Supports AP Models R310, R500, R510, H510, R600, R610, R710, T300, T300e, T301n, T301s, T710, T710s</i>
+        </li>
 
-<li data-AP-Model="ZD1200, C110, H320, H510, R310, R320, R500, R510, R550, R600, R610, R650, R710, R720, R730, R750, R850, R350, H550, H350, E510, T300, T300e, T301n, T301s, T310c, T310d, T310n, T310s, T610, T610s, T710, T710s, T750, T750se, T350c, T350d, T350se">
-	<strong>ZoneDirector 10.5 (ZD1200) </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/4045-zonedirector-10-5-1-ga-what-s-new'>What's New</a>
-	<img src="img/zd_img.png">
-	<i>Supports AP Models C110, H320, H510, R310, R320, R500, R510, R550, R600, R610, R650, R710, R720, R730, R750, R850, R350, H550, H350, E510, T300, T300e, T301n, T301s, T310c, T310d, T310n, T310s, T610, T610s, T710, T710s, T750, T750se, T350c, T350d, T350se</i>
-</li>
+        <li data-AP-Model="R310, R500, R510, H510, R600, R710, T300, T300e, T301n, T301s, T710, T710s">
+          <strong>Unleashed 200.3 </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/1294">What's New</a>
+          <img src="img/unl-logo.png" alt="Unleashed icon">
+          <i>Scales upto 25 Access Points and 512 concurrent clients</i><br>
+          <i>Supports AP Models R310, R500, R510, H510, R600, R710, T300, T300e, T301n, T301s, T710, T710s</i>
+        </li>
 
-<li data-AP-Model="ZD1200, C110, H320, H510, R310, R320, R500, R510, R550, R600, R610, R650, R710, R720, R730, R750, R850, E510, T300, T300e, T301n, T301s, T310c, T310d, T310n, T310s, T610, T610s, T710, T710s, T750, T750se">
-	<strong>ZoneDirector 10.4 (ZD1200) </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/3713-zonedirector-10-4-1-ga-refresh4-release-notes'>Release Notes</a>
-	<img src="img/zd_img.png">
-	<i>Supports AP Models C110, H320, H510, R310, R320, R500, R510, R550, R600, R610, R650, R710, R720, R730, R750, R850, E510, T300, T300e, T301n, T301s, T310c, T310d, T310n, T310s, T610, T610s, T710, T710s, T750, T750se</i>
-</li>
+        <li data-AP-Model="R710, R310, R500, R600, T710, T710s, T300, T300e, T301n, T301s">
+          <strong>Unleashed 200.2 </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/1167">What's New</a>
+          <img src="img/unl-logo.png" alt="Unleashed icon">
+          <i>Scales upto 25 Access Points and 512 concurrent clients</i><br>
+          <i>Supports AP Models R710, R310, R500, R600, T710, T710s, T300, T300e, T301n, T301s</i>
+        </li>
 
-<li data-AP-Model="ZD1200, C110, E510, H320, H510, R310, R320, R500, R510, R600, R610, R700, R710, R720, R730, R750, T300, T300e, T301n, T301s, T310c, T310d, T310n, T310s, T610, T610s, T710, T710s">
-	<strong>ZoneDirector 10.3 (ZD1200) </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/3323-zonedirector-10-3-1-mr1-refresh3-release-notes'>Release Notes</a>
-	<img src="img/zd_img.png">
-	<i>Supports AP Models C110, E510, H320, H510, R310, R320, R500, R510, R600, R610, R700, R710, R720, R730, R750, T300, T300e, T301n, T301s, T310c, T310d, T310n, T310s, T610, T610s, T710, T710s</i>
-</li>
+        <li data-AP-Model="R310, R500, R600, T300, T300e, T301n, T301s">
+          <strong>Unleashed 200.1 </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/906">What's New</a>
+          <img src="img/unl-logo.png" alt="Unleashed icon">
+          <i>Scales upto 25 APs and 512 clients</i><br>
+          <i>Supports AP Models R310, R500, R600, T300, T300e, T301n, T301s</i>
+        </li>
 
-<li data-AP-Model="ZD1200, ZD3000, C110, E510, H320, H510, R310, R320, R500, R510, R600, R610, R700, R710, R720, T300, T300e, T301n, T301s, T310c, T310d, T310n, T310s, T610, T610s, T710, T710s">
-	<strong>ZoneDirector 10.2 (ZD1200, ZD3000) </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/4358-zonedirector-10-2-1-mr1-refresh9-release-notes'>Release Notes</a>
-	<img src="img/zd_img.png">
-	<i>Supports AP Models C110, E510, H320, H510, R310, R320, R500, R510, R600, R610, R700, R710, R720, T300, T300e, T301n, T301s, T310c, T310d, T310n, T310s, T610, T610s, T710, T710s</i>
-</li>
+        <li data-AP-Model="R500, R600">
+          <strong>Unleashed 200.0 </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/849-ruckus-wireless-unleashed-200-0-ga-release-notes">Release Notes</a>
+          <img src="img/unl-logo.png" alt="Unleashed icon">
+          <i>Scales upto 25 APs and 512 clients</i><br>
+          <i>Supports AP Models R500, R600</i>
+        </li>
 
-<li data-AP-Model="ZD1200, ZD3000, C110, H320, H500, H510, R300, R310, R500, R510, R600, R610, R700, R710, R720, R730, ZF7055, ZF7352, ZF7372, ZF7372-E, ZF7982, E510, T300, T300e, T301n, T301s, T310c, T310d, T310n, T310s, T610, T610s, T710, T710s, ZF7781CM, ZF7782, ZF7782-E, ZF7782-N, ZF7782-S">
-	<strong>ZoneDirector 10.1 (ZD1200, ZD3000) </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/3532-zonedirector-10-1-2-mr2-refresh7-release-notes'>Release Notes</a>
-	<img src="img/zd_img.png">
-	<i>Supports AP Models C110, H320, H500, H510, R300, R310, R500, R510, R600, R610, R700, R710, R720, R730, ZF7055, ZF7352, ZF7372, ZF7372-E, ZF7982, E510, T300, T300e, T301n, T301s, T310c, T310d, T310n, T310s, T610, T610s, T710, T710s, ZF7781CM, ZF7782, ZF7782-E, ZF7782-N, ZF7782-S</i>
-</li>
+        <li data-AP-Model="ZD1200, C110, H320, H510, R310, R320, R500, R510, R550, R600, R610, R650, R710, R720, R730, R750, R850, R350, H550, H350, E510, T300, T300e, T301n, T301s, T310c, T310d, T310n, T310s, T610, T610s, T710, T710s, T750, T750se, T350c, T350d, T350se">
+          <strong>ZoneDirector 10.5 (ZD1200) </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/4045-zonedirector-10-5-1-ga-what-s-new">What's New</a>
+          <img src="img/zd_img.png" alt="ZoneDirector icon">
+          <i>Supports AP Models C110, H320, H510, R310, R320, R500, R510, R550, R600, R610, R650, R710, R720, R730, R750, R850, R350, H550, H350, E510, T300, T300e, T301n, T301s, T310c, T310d, T310n, T310s, T610, T610s, T710, T710s, T750, T750se, T350c, T350d, T350se</i>
+        </li>
 
-<li data-AP-Model="ZD1200, ZD3000, ZD5000, C110, H320, H500, H510, R300, R310, R500, R510, R600, R610, R700, R710, R720, T300, T300e, T301n, T301s, T610, T610s, T710, T710s, ZF7055, ZF7352, ZF7372, ZF7372-E, ZF7781CM, ZF7782, ZF7782-E, ZF7782-N, ZF7782-S, ZF7982">
-	<strong>ZoneDirector 10.0 (ZD1200, ZD3000, ZD5000) </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/4006-zonedirector-10-0-1-mr1-refresh12-release-notes'>Release Notes</a>
-	<img src="img/zd_img.png">
-	<i>Supports AP Models C110, H320, H500, H510, R300, R310, R500, R510, R600, R610, R700, R710, R720, T300, T300e, T301n, T301s, T610, T610s, T710, T710s, ZF7055, ZF7352, ZF7372, ZF7372-E, ZF7781CM, ZF7782, ZF7782-E, ZF7782-N, ZF7782-S, ZF7982</i>
-</li>
+        <li data-AP-Model="ZD1200, C110, H320, H510, R310, R320, R500, R510, R550, R600, R610, R650, R710, R720, R730, R750, R850, E510, T300, T300e, T301n, T301s, T310c, T310d, T310n, T310s, T610, T610s, T710, T710s, T750, T750se">
+          <strong>ZoneDirector 10.4 (ZD1200) </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/3713-zonedirector-10-4-1-ga-refresh4-release-notes">Release Notes</a>
+          <img src="img/zd_img.png" alt="ZoneDirector icon">
+          <i>Supports AP Models C110, H320, H510, R310, R320, R500, R510, R550, R600, R610, R650, R710, R720, R730, R750, R850, E510, T300, T300e, T301n, T301s, T310c, T310d, T310n, T310s, T610, T610s, T710, T710s, T750, T750se</i>
+        </li>
 
-<li data-AP-Model="ZD1200, ZD3000, ZD5000, C110, H500, H510, R300, R310, R500, R510, R600, R610, R700, R710, T300, T300e, T301n, T301s, T610, T610s, T710, T710s, ZF7055, ZF7352, ZF7372, ZF7372-E, ZF7781CM, ZF7782, ZF7782-E, ZF7782-N, ZF7782-S, ZF7982">
-	<strong>ZoneDirector 9.13 (ZD1200, ZD3000, ZD5000) </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/2276-zonedirector-9-13-3-mr3-refresh7-release-notes'>Release Notes</a>
-	<img src="img/zd_img.png">
-	<i>Supports AP Models C110, H500, H510, R300, R310, R500, R510, R600, R610, R700, R710, T300, T300e, T301n, T301s, T610, T610s, T710, T710s, ZF7055, ZF7352, ZF7372, ZF7372-E, ZF7781CM, ZF7782, ZF7782-E, ZF7782-N, ZF7782-S, ZF7982</i>
-</li>
+        <li data-AP-Model="ZD1200, C110, E510, H320, H510, R310, R320, R500, R510, R600, R610, R700, R710, R720, R730, R750, T300, T300e, T301n, T301s, T310c, T310d, T310n, T310s, T610, T610s, T710, T710s">
+          <strong>ZoneDirector 10.3 (ZD1200) </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/3323-zonedirector-10-3-1-mr1-refresh3-release-notes">Release Notes</a>
+          <img src="img/zd_img.png" alt="ZoneDirector icon">
+          <i>Supports AP Models C110, E510, H320, H510, R310, R320, R500, R510, R600, R610, R700, R710, R720, R730, R750, T300, T300e, T301n, T301s, T310c, T310d, T310n, T310s, T610, T610s, T710, T710s</i>
+        </li>
 
-<li data-AP-Model="ZD1200, ZD3000, ZD5000, H500, R300, R310, R500, R600, R700, R710, SC8800-S, SC8800-S-AC, T300, T300e, T301n, T301s, ZF7055, ZF7321, ZF7231-u, ZF7341, ZF7343, ZF7352, ZF7363, ZF7372, ZF7372-E, ZF7441, ZF7761-CM, ZF7762, ZF7762-AC, ZF7762-S, ZF7762-S-AC, ZF7762-T, ZF7781CM, ZF7782, ZF7782-E, ZF7782-N, ZF7782-S, ZF7982">
-	<strong>ZoneDirector 9.12 (ZD1200, ZD3000, ZD5000) </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/3761-zonedirector-9-12-3-mr3-refresh10-release-notes'>Release Notes</a>
-	<img src="img/zd_img.png">
-	<i>Supports AP Models H500, R300, R310, R500, R600, R700, R710, SC8800-S, SC8800-S-AC, T300, T300e, T301n, T301s, ZF7055, ZF7321, ZF7231-u, ZF7341, ZF7343, ZF7352, ZF7363, ZF7372, ZF7372-E, ZF7441, ZF7761-CM, ZF7762, ZF7762-AC, ZF7762-S, ZF7762-S-AC, ZF7762-T, ZF7781CM, ZF7782, ZF7782-E, ZF7782-N, ZF7782-S, ZF7982</i>
-</li>
+        <li data-AP-Model="ZD1200, ZD3000, C110, E510, H320, H510, R310, R320, R500, R510, R600, R610, R700, R710, R720, T300, T300e, T301n, T301s, T310c, T310d, T310n, T310s, T610, T610s, T710, T710s">
+          <strong>ZoneDirector 10.2 (ZD1200, ZD3000) </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/4358-zonedirector-10-2-1-mr1-refresh9-release-notes">Release Notes</a>
+          <img src="img/zd_img.png" alt="ZoneDirector icon">
+          <i>Supports AP Models C110, E510, H320, H510, R310, R320, R500, R510, R600, R610, R700, R710, R720, T300, T300e, T301n, T301s, T310c, T310d, T310n, T310s, T610, T610s, T710, T710s</i>
+        </li>
 
-<li data-AP-Model="ZD1200, ZD3000, ZD5000, H500, R300, R500, R600, R700, SC8800-S, SC8800-S-AC, T300, T300e, T301n, T301s, ZF7055, ZF7321, ZF7321-u, ZF7341, ZF7343, ZF7352, ZF7363, ZF7372, ZF7372-E, ZF7441, ZF7761-CM, ZF7762, ZF7762-AC, ZF7762-S, ZF7762-S-AC, ZF7762-T, ZF7781CM, ZF7782, ZF7782-E, ZF7782-N, ZF7782-S, ZF7982">
-	<strong>ZoneDirector 9.10 (ZD1200, ZD3000, ZD5000) </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/3564-zonedirector-9-10-2-mr2-refresh10-release-notes'>Release Notes</a>
-	<img src="img/zd_img.png">
-	<i>Supports AP Models H500, R300, R500, R600, R700, SC8800-S, SC8800-S-AC, T300, T300e, T301n, T301s, ZF7055, ZF7321, ZF7321-u, ZF7341, ZF7343, ZF7352, ZF7363, ZF7372, ZF7372-E, ZF7441, ZF7761-CM, ZF7762, ZF7762-AC, ZF7762-S, ZF7762-S-AC, ZF7762-T, ZF7781CM, ZF7782, ZF7782-E, ZF7782-N, ZF7782-S, ZF7982</i>
-</li>
+        <li data-AP-Model="ZD1200, ZD3000, C110, H320, H500, H510, R300, R310, R500, R510, R600, R610, R700, R710, R720, R730, ZF7055, ZF7352, ZF7372, ZF7372-E, ZF7982, E510, T300, T300e, T301n, T301s, T310c, T310d, T310n, T310s, T610, T610s, T710, T710s, ZF7781CM, ZF7782, ZF7782-E, ZF7782-N, ZF7782-S">
+          <strong>ZoneDirector 10.1 (ZD1200, ZD3000) </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/3532-zonedirector-10-1-2-mr2-refresh7-release-notes">Release Notes</a>
+          <img src="img/zd_img.png" alt="ZoneDirector icon">
+          <i>Supports AP Models C110, H320, H500, H510, R300, R310, R500, R510, R600, R610, R700, R710, R720, R730, ZF7055, ZF7352, ZF7372, ZF7372-E, ZF7982, E510, T300, T300e, T301n, T301s, T310c, T310d, T310n, T310s, T610, T610s, T710, T710s, ZF7781CM, ZF7782, ZF7782-E, ZF7782-N, ZF7782-S</i>
+        </li>
 
-<li data-AP-Model="ZD1100, R300, R500, R600, R700, SC8800-S, SC8800-S-AC, T300, T300e, T301n, T301s, ZF7055, ZF7321, ZF7321-u, ZF7341, ZF7343, ZF7352, ZF7363, ZF7372, ZF7372-E, ZF7441, ZF7761-CM, ZF7762, ZF7762-AC, ZF7762-S, ZF7762-S-AC, ZF7762-T, ZF7781CM, ZF7782, ZF7782-E, ZF7782-N, ZF7782-S, ZF7982">
-	<strong>ZoneDirector 9.10 (ZD1100) </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/3564-zonedirector-9-10-2-mr2-refresh10-release-notes'>Release Notes</a>
-	<img src="img/zd_img.png">
-	<i>Supports AP Models R300, R500, R600, R700, SC8800-S, SC8800-S-AC, T300, T300e, T301n, T301s, ZF7055, ZF7321, ZF7321-u, ZF7341, ZF7343, ZF7352, ZF7363, ZF7372, ZF7372-E, ZF7441, ZF7761-CM, ZF7762, ZF7762-AC, ZF7762-S, ZF7762-S-AC, ZF7762-T, ZF7781CM, ZF7782, ZF7782-E, ZF7782-N, ZF7782-S, ZF7982</i>
-</li>
+        <li data-AP-Model="ZD1200, ZD3000, ZD5000, C110, H320, H500, H510, R300, R310, R500, R510, R600, R610, R700, R710, R720, T300, T300e, T301n, T301s, T610, T610s, T710, T710s, ZF7055, ZF7352, ZF7372, ZF7372-E, ZF7781CM, ZF7782, ZF7782-E, ZF7782-N, ZF7782-S, ZF7982">
+          <strong>ZoneDirector 10.0 (ZD1200, ZD3000, ZD5000) </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/4006-zonedirector-10-0-1-mr1-refresh12-release-notes">Release Notes</a>
+          <img src="img/zd_img.png" alt="ZoneDirector icon">
+          <i>Supports AP Models C110, H320, H500, H510, R300, R310, R500, R510, R600, R610, R700, R710, R720, T300, T300e, T301n, T301s, T610, T610s, T710, T710s, ZF7055, ZF7352, ZF7372, ZF7372-E, ZF7781CM, ZF7782, ZF7782-E, ZF7782-N, ZF7782-S, ZF7982</i>
+        </li>
 
-<li data-AP-Model="ZD1100, ZD3000, ZD5000, ZF7025, ZF7055, ZF7321, ZF7321-U, ZF7341, ZF7343, ZF7363, ZF7351, ZF7352, ZF7372, ZF7372-E, ZF7761-CM, ZF7762, ZF7762-S, ZF7762-T, ZF7762-AC, ZF7762-S-AC, ZF7781CM, ZF7782, ZF7782-S, ZF7782-N, ZF7782-E, ZF7962, ZF7982, SC8800-S, ZF7441, R300, R500, R600, R700, T300, T301n, T301s">
-	<strong>ZoneDirector 9.8 (ZD1100, ZD3000, ZD5000) </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/2113-zonedirector-9-8-3-mr3-refresh2-release-notes'>Release Notes</a>
-	<img src="img/zd_img.png">
-	<i>Supports AP Models ZF7025, ZF7055, ZF7321, ZF7321-U, ZF7341, ZF7343, ZF7363, ZF7351, ZF7352, ZF7372, ZF7372-E, ZF7761-CM, ZF7762, ZF7762-S, ZF7762-T, ZF7762-AC, ZF7762-S-AC, ZF7781CM, ZF7782, ZF7782-S, ZF7782-N, ZF7782-E, ZF7962, ZF7982, SC8800-S, ZF7441, R300, R500, R600, R700, T300, T301n, T301s</i>
-</li>
+        <li data-AP-Model="ZD1200, ZD3000, ZD5000, C110, H500, H510, R300, R310, R500, R510, R600, R610, R700, R710, T300, T300e, T301n, T301s, T610, T610s, T710, T710s, ZF7055, ZF7352, ZF7372, ZF7372-E, ZF7781CM, ZF7782, ZF7782-E, ZF7782-N, ZF7782-S, ZF7982">
+          <strong>ZoneDirector 9.13 (ZD1200, ZD3000, ZD5000) </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/2276-zonedirector-9-13-3-mr3-refresh7-release-notes">Release Notes</a>
+          <img src="img/zd_img.png" alt="ZoneDirector icon">
+          <i>Supports AP Models C110, H500, H510, R300, R310, R500, R510, R600, R610, R700, R710, T300, T300e, T301n, T301s, T610, T610s, T710, T710s, ZF7055, ZF7352, ZF7372, ZF7372-E, ZF7781CM, ZF7782, ZF7782-E, ZF7782-N, ZF7782-S, ZF7982</i>
+        </li>
 
-<li data-AP-Model="ZD1100, ZD3000, ZD5000, ZF2741, ZF2942, ZF7025, ZF7055, ZF7321-U, ZF7341, ZF7343, ZF7363, ZF7351, ZF7352, ZF7372, ZF7372-E, ZF7761-CM, ZF7762, ZF7762-S, ZF7762-T, ZF7762-AC, ZF7762-S-AC, ZF7781CM, ZF7782, ZF7782-S, ZF7782-N, ZF7962, ZF7982, SC8800-S, ZF7441, R300">
-	<strong>ZoneDirector 9.7 (ZD1100, ZD3000, ZD5000) </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/488-zoneflex-9-7-2-mr2-release-notes'>Release Notes</a>
-	<img src="img/zd_img.png">
-	<i>Supports AP Models ZF2741, ZF2942, ZF7025, ZF7055, ZF7321-U, ZF7341, ZF7343, ZF7363, ZF7351, ZF7352, ZF7372, ZF7372-E, ZF7761-CM, ZF7762, ZF7762-S, ZF7762-T, ZF7762-AC, ZF7762-S-AC, ZF7781CM, ZF7782, ZF7782-S, ZF7782-N, ZF7962, ZF7982, SC8800-S, ZF7441, R300</i>
-</li>
+        <li data-AP-Model="ZD1200, ZD3000, ZD5000, H500, R300, R310, R500, R600, R700, R710, SC8800-S, SC8800-S-AC, T300, T300e, T301n, T301s, ZF7055, ZF7321, ZF7231-u, ZF7341, ZF7343, ZF7352, ZF7363, ZF7372, ZF7372-E, ZF7441, ZF7761-CM, ZF7762, ZF7762-AC, ZF7762-S, ZF7762-S-AC, ZF7762-T, ZF7781CM, ZF7782, ZF7782-E, ZF7782-N, ZF7782-S, ZF7982">
+          <strong>ZoneDirector 9.12 (ZD1200, ZD3000, ZD5000) </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/3761-zonedirector-9-12-3-mr3-refresh10-release-notes">Release Notes</a>
+          <img src="img/zd_img.png" alt="ZoneDirector icon">
+          <i>Supports AP Models H500, R300, R310, R500, R600, R700, R710, SC8800-S, SC8800-S-AC, T300, T300e, T301n, T301s, ZF7055, ZF7321, ZF7231-u, ZF7341, ZF7343, ZF7352, ZF7363, ZF7372, ZF7372-E, ZF7441, ZF7761-CM, ZF7762, ZF7762-AC, ZF7762-S, ZF7762-S-AC, ZF7762-T, ZF7781CM, ZF7782, ZF7782-E, ZF7782-N, ZF7782-S, ZF7982</i>
+        </li>
 
-<li data-AP-Model="ZD1100, ZD3000, ZD5000, ZF2741, ZF2942, ZF7025, ZF7055, ZF7321, ZF7321-U, ZF7341, ZF7343, ZF7363, ZF7351, ZF7352, ZF7372, ZF7372-E, ZF7761-CM, ZF7762, ZF7762-S, ZF7762-T, ZF7762-AC, ZF7762-S-AC, ZF7781CM, ZF7782, ZF7782-S, ZF7782-N, ZF7782-E, ZF7962, ZF7982, SC8800-S">
-	<strong>ZoneDirector 9.6 (ZD1100, ZD3000, ZD5000) </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/410-zoneflex-9-6-2-mr2-release-notes'>Release Notes</a>
-	<img src="img/zd_img.png">
-	<i>Supports AP Models ZF2741, ZF2942, ZF7025, ZF7055, ZF7321, ZF7321-U, ZF7341, ZF7343, ZF7363, ZF7351, ZF7352, ZF7372, ZF7372-E, ZF7761-CM, ZF7762, ZF7762-S, ZF7762-T, ZF7762-AC, ZF7762-S-AC, ZF7781CM, ZF7782, ZF7782-S, ZF7782-N, ZF7782-E, ZF7962, ZF7982, SC8800-S</i>
-</li>
+        <li data-AP-Model="ZD1200, ZD3000, ZD5000, H500, R300, R500, R600, R700, SC8800-S, SC8800-S-AC, T300, T300e, T301n, T301s, ZF7055, ZF7321, ZF7321-u, ZF7341, ZF7343, ZF7352, ZF7363, ZF7372, ZF7372-E, ZF7441, ZF7761-CM, ZF7762, ZF7762-AC, ZF7762-S, ZF7762-S-AC, ZF7762-T, ZF7781CM, ZF7782, ZF7782-E, ZF7782-N, ZF7782-S, ZF7982">
+          <strong>ZoneDirector 9.10 (ZD1200, ZD3000, ZD5000) </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/3564-zonedirector-9-10-2-mr2-refresh10-release-notes">Release Notes</a>
+          <img src="img/zd_img.png" alt="ZoneDirector icon">
+          <i>Supports AP Models H500, R300, R500, R600, R700, SC8800-S, SC8800-S-AC, T300, T300e, T301n, T301s, ZF7055, ZF7321, ZF7321-u, ZF7341, ZF7343, ZF7352, ZF7363, ZF7372, ZF7372-E, ZF7441, ZF7761-CM, ZF7762, ZF7762-AC, ZF7762-S, ZF7762-S-AC, ZF7762-T, ZF7781CM, ZF7782, ZF7782-E, ZF7782-N, ZF7782-S, ZF7982</i>
+        </li>
 
-<li data-AP-Model="ZD1100, ZD3000, ZD5000, ZF2741, ZF2942, ZF7025, ZF7055, ZF7321, ZF7341, ZF7343, ZF7363, ZF7352, ZF7372, ZF7761-CM, ZF7762, ZF7762-S, ZF7762-T, ZF7762-AC, ZF7762-S-AC, ZF7781CM, ZF7782, ZF7782-S, ZF7782-N, ZF7782-E, ZF7962, ZF7982">
-	<strong>ZoneDirector 9.5 (ZD1100, ZD3000, ZD5000) </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/267-zoneflex-9-5-1-mr-release-notes'>Release Notes</a>
-	<img src="img/zd_img.png">
-	<i>Supports AP Models ZF2741, ZF2942, ZF7025, ZF7055, ZF7321, ZF7341, ZF7343, ZF7363, ZF7352, ZF7372, ZF7761-CM, ZF7762, ZF7762-S, ZF7762-T, ZF7762-AC, ZF7762-S-AC, ZF7781CM, ZF7782, ZF7782-S, ZF7782-N, ZF7782-E, ZF7962, ZF7982</i>
-</li>
+        <li data-AP-Model="ZD1100, R300, R500, R600, R700, SC8800-S, SC8800-S-AC, T300, T300e, T301n, T301s, ZF7055, ZF7321, ZF7321-u, ZF7341, ZF7343, ZF7352, ZF7363, ZF7372, ZF7372-E, ZF7441, ZF7761-CM, ZF7762, ZF7762-AC, ZF7762-S, ZF7762-S-AC, ZF7762-T, ZF7781CM, ZF7782, ZF7782-E, ZF7782-N, ZF7782-S, ZF7982">
+          <strong>ZoneDirector 9.10 (ZD1100) </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/3564-zonedirector-9-10-2-mr2-refresh10-release-notes">Release Notes</a>
+          <img src="img/zd_img.png" alt="ZoneDirector icon">
+          <i>Supports AP Models R300, R500, R600, R700, SC8800-S, SC8800-S-AC, T300, T300e, T301n, T301s, ZF7055, ZF7321, ZF7321-u, ZF7341, ZF7343, ZF7352, ZF7363, ZF7372, ZF7372-E, ZF7441, ZF7761-CM, ZF7762, ZF7762-AC, ZF7762-S, ZF7762-S-AC, ZF7762-T, ZF7781CM, ZF7782, ZF7782-E, ZF7782-N, ZF7782-S, ZF7982</i>
+        </li>
 
-<li data-AP-Model="ZD1100, ZD3000, ZD5000, ZF2741, ZF2942, ZF7025, ZF7321, ZF7341, ZF7343, ZF7363, ZF7761-CM, ZF7762, ZF7762-S, ZF7762-T, ZF7762-AC, ZF7762-S-AC, ZF7942, ZF7962, ZF7982">
-	<strong>ZoneDirector 9.4 (ZD1100, ZD3000, ZD5000) </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/263-zoneflex-9-4-mr3-release-notes'>Release Notes</a>
-	<img src="img/zd_img.png">
-	<i>Supports AP Models ZF2741, ZF2942, ZF7025, ZF7321, ZF7341, ZF7343, ZF7363, ZF7761-CM, ZF7762, ZF7762-S, ZF7762-T, ZF7762-AC, ZF7762-S-AC, ZF7942, ZF7962, ZF7982</i>
-</li>
+        <li data-AP-Model="ZD1100, ZD3000, ZD5000, ZF7025, ZF7055, ZF7321, ZF7321-U, ZF7341, ZF7343, ZF7363, ZF7351, ZF7352, ZF7372, ZF7372-E, ZF7761-CM, ZF7762, ZF7762-S, ZF7762-T, ZF7762-AC, ZF7762-S-AC, ZF7781CM, ZF7782, ZF7782-S, ZF7782-N, ZF7782-E, ZF7962, ZF7982, SC8800-S, ZF7441, R300, R500, R600, R700, T300, T301n, T301s">
+          <strong>ZoneDirector 9.8 (ZD1100, ZD3000, ZD5000) </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/2113-zonedirector-9-8-3-mr3-refresh2-release-notes">Release Notes</a>
+          <img src="img/zd_img.png" alt="ZoneDirector icon">
+          <i>Supports AP Models ZF7025, ZF7055, ZF7321, ZF7321-U, ZF7341, ZF7343, ZF7363, ZF7351, ZF7352, ZF7372, ZF7372-E, ZF7761-CM, ZF7762, ZF7762-S, ZF7762-T, ZF7762-AC, ZF7762-S-AC, ZF7781CM, ZF7782, ZF7782-S, ZF7782-N, ZF7782-E, ZF7962, ZF7982, SC8800-S, ZF7441, R300, R500, R600, R700, T300, T301n, T301s</i>
+        </li>
 
-<li data-AP-Model="ZD1000, ZD1100, ZD3000, ZD5000, ZF2741, ZF2942, ZF7025, ZF7341, ZF7343, ZF7363, ZF7761-CM, ZF7762, ZF7762-S, ZF7762-T, ZF7762-AC, ZF7762-S-AC, ZF7942, ZF7962">
-	<strong>ZoneDirector 9.3 (ZD1000, ZD1100, ZD3000, ZD5000) </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/248-zoneflex-9-3-4-release-notes'>Release Notes</a>
-	<img src="img/zd_img.png">
-	<i>Supports AP Models ZF2741, ZF2942, ZF7025, ZF7341, ZF7343, ZF7363, ZF7761-CM, ZF7762, ZF7762-S, ZF7762-T, ZF7762-AC, ZF7762-S-AC, ZF7942, ZF7962</i>
-</li>
+        <li data-AP-Model="ZD1100, ZD3000, ZD5000, ZF2741, ZF2942, ZF7025, ZF7055, ZF7321-U, ZF7341, ZF7343, ZF7363, ZF7351, ZF7352, ZF7372, ZF7372-E, ZF7761-CM, ZF7762, ZF7762-S, ZF7762-T, ZF7762-AC, ZF7762-S-AC, ZF7781CM, ZF7782, ZF7782-S, ZF7782-N, ZF7962, ZF7982, SC8800-S, ZF7441, R300">
+          <strong>ZoneDirector 9.7 (ZD1100, ZD3000, ZD5000) </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/488-zoneflex-9-7-2-mr2-release-notes">Release Notes</a>
+          <img src="img/zd_img.png" alt="ZoneDirector icon">
+          <i>Supports AP Models ZF2741, ZF2942, ZF7025, ZF7055, ZF7321-U, ZF7341, ZF7343, ZF7363, ZF7351, ZF7352, ZF7372, ZF7372-E, ZF7761-CM, ZF7762, ZF7762-S, ZF7762-T, ZF7762-AC, ZF7762-S-AC, ZF7781CM, ZF7782, ZF7782-S, ZF7782-N, ZF7962, ZF7982, SC8800-S, ZF7441, R300</i>
+        </li>
 
-<li data-AP-Model="ZD1000, ZD1100, ZD3000, ZF2741, ZF2942, ZF7025, ZF7341, ZF7343, ZF7363, ZF7762, ZF7762-S, ZF7762-T, ZF7942, ZF7962">
-	<strong>ZoneDirector 9.1 (ZD1000, ZD1100, ZD3000) </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/179-zoneflex-9-1-2-release-notes'>Release Notes</a>
-	<img src="img/zd_img.png">
-	<i>Supports AP Models ZF2741, ZF2942, ZF7025, ZF7341, ZF7343, ZF7363, ZF7762, ZF7762-S, ZF7762-T, ZF7942, ZF7962</i>
-</li>
+        <li data-AP-Model="ZD1100, ZD3000, ZD5000, ZF2741, ZF2942, ZF7025, ZF7055, ZF7321, ZF7321-U, ZF7341, ZF7343, ZF7363, ZF7351, ZF7352, ZF7372, ZF7372-E, ZF7761-CM, ZF7762, ZF7762-S, ZF7762-T, ZF7762-AC, ZF7762-S-AC, ZF7781CM, ZF7782, ZF7782-S, ZF7782-N, ZF7782-E, ZF7962, ZF7982, SC8800-S">
+          <strong>ZoneDirector 9.6 (ZD1100, ZD3000, ZD5000) </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/410-zoneflex-9-6-2-mr2-release-notes">Release Notes</a>
+          <img src="img/zd_img.png" alt="ZoneDirector icon">
+          <i>Supports AP Models ZF2741, ZF2942, ZF7025, ZF7055, ZF7321, ZF7321-U, ZF7341, ZF7343, ZF7363, ZF7351, ZF7352, ZF7372, ZF7372-E, ZF7761-CM, ZF7762, ZF7762-S, ZF7762-T, ZF7762-AC, ZF7762-S-AC, ZF7781CM, ZF7782, ZF7782-S, ZF7782-N, ZF7782-E, ZF7962, ZF7982, SC8800-S</i>
+        </li>
 
-<li data-AP-Model="ZD1000, ZD3000, ZF2741, ZF2942, ZF7343, ZF7363, ZF7762, ZF7942, ZF7962">
-	<strong>ZoneDirector 9.0 (ZD1000, ZD3000) </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/175-zoneflex-9-0-0-0-102-release-notes'>Release Notes</a>
-	<img src="img/zd_img.png">
-	<i>Supports AP Models ZF2741, ZF2942, ZF7343, ZF7363, ZF7762, ZF7942, ZF7962</i><br>
-	<i>ZD3000 9.0 firmware download requires a Premium Support account</i>
-</li>
+        <li data-AP-Model="ZD1100, ZD3000, ZD5000, ZF2741, ZF2942, ZF7025, ZF7055, ZF7321, ZF7341, ZF7343, ZF7363, ZF7352, ZF7372, ZF7761-CM, ZF7762, ZF7762-S, ZF7762-T, ZF7762-AC, ZF7762-S-AC, ZF7781CM, ZF7782, ZF7782-S, ZF7782-N, ZF7782-E, ZF7962, ZF7982">
+          <strong>ZoneDirector 9.5 (ZD1100, ZD3000, ZD5000) </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/267-zoneflex-9-5-1-mr-release-notes">Release Notes</a>
+          <img src="img/zd_img.png" alt="ZoneDirector icon">
+          <i>Supports AP Models ZF2741, ZF2942, ZF7025, ZF7055, ZF7321, ZF7341, ZF7343, ZF7363, ZF7352, ZF7372, ZF7761-CM, ZF7762, ZF7762-S, ZF7762-T, ZF7762-AC, ZF7762-S-AC, ZF7781CM, ZF7782, ZF7782-S, ZF7782-N, ZF7782-E, ZF7962, ZF7982</i>
+        </li>
 
-<li data-AP-Model="ZD1000, ZD3000, ZF2741, ZF2942, ZF7343, ZF7363, ZF7762, ZF7942, ZF7962">
-	<strong>ZoneDirector 8.2 (ZD1000, ZD3000) </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/143-zonedirector-release-8-2-2-0-7-release-notes'>Release Notes</a>
-	<img src="img/zd_img.png">
-	<i>Supports AP Models ZF2741, ZF2942, ZF7343, ZF7363, ZF7762, ZF7942, ZF7962</i><br>
-	<i>ZD3000 8.2 firmware download requires a Premium Support account</i>
-</li>
+        <li data-AP-Model="ZD1100, ZD3000, ZD5000, ZF2741, ZF2942, ZF7025, ZF7321, ZF7341, ZF7343, ZF7363, ZF7761-CM, ZF7762, ZF7762-S, ZF7762-T, ZF7762-AC, ZF7762-S-AC, ZF7942, ZF7962, ZF7982">
+          <strong>ZoneDirector 9.4 (ZD1100, ZD3000, ZD5000) </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/263-zoneflex-9-4-mr3-release-notes">Release Notes</a>
+          <img src="img/zd_img.png" alt="ZoneDirector icon">
+          <i>Supports AP Models ZF2741, ZF2942, ZF7025, ZF7321, ZF7341, ZF7343, ZF7363, ZF7761-CM, ZF7762, ZF7762-S, ZF7762-T, ZF7762-AC, ZF7762-S-AC, ZF7942, ZF7962, ZF7982</i>
+        </li>
 
-<li data-AP-Model="ZD1000, ZD3000, ZF2925, ZF2942, ZF7942, ZF7962, ZF2741, ZF7762">
-	<strong>ZoneDirector 8.1 (ZD1000, ZD3000) </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/129-zonedirector-release-8-1-1-0-12-release-notes'>Release Notes</a>
-	<img src="img/zd_img.png">
-	<i>Supports AP Models ZF2925, ZF2942, ZF7942, ZF7962, ZF2741, ZF7762</i><br>
-	<i>ZD3000 8.1 firmware download requires a Premium Support account</i>
-</li>
+        <li data-AP-Model="ZD1000, ZD1100, ZD3000, ZD5000, ZF2741, ZF2942, ZF7025, ZF7341, ZF7343, ZF7363, ZF7761-CM, ZF7762, ZF7762-S, ZF7762-T, ZF7762-AC, ZF7762-S-AC, ZF7942, ZF7962">
+          <strong>ZoneDirector 9.3 (ZD1000, ZD1100, ZD3000, ZD5000) </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/248-zoneflex-9-3-4-release-notes">Release Notes</a>
+          <img src="img/zd_img.png" alt="ZoneDirector icon">
+          <i>Supports AP Models ZF2741, ZF2942, ZF7025, ZF7341, ZF7343, ZF7363, ZF7761-CM, ZF7762, ZF7762-S, ZF7762-T, ZF7762-AC, ZF7762-S-AC, ZF7942, ZF7962</i>
+        </li>
 
-<li data-AP-Model="ZD1000, ZD3000, ZF2925, ZF2942, ZF7942, ZF7962, ZF2741">
-	<strong>ZoneDirector 8.0 (ZD1000, ZD3000) </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/119-zonedirector-release-8-0-2-0-7-release-notes'>Release Notes</a>
-	<img src="img/zd_img.png">
-	<i>Supports AP Models ZF2925, ZF2942, ZF7942, ZF7962, ZF2741</i><br>
-	<i>ZD3000 8.0 firmware download requires a Premium Support account</i>
-</li>
+        <li data-AP-Model="ZD1000, ZD1100, ZD3000, ZF2741, ZF2942, ZF7025, ZF7341, ZF7343, ZF7363, ZF7762, ZF7762-S, ZF7762-T, ZF7942, ZF7962">
+          <strong>ZoneDirector 9.1 (ZD1000, ZD1100, ZD3000) </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/179-zoneflex-9-1-2-release-notes">Release Notes</a>
+          <img src="img/zd_img.png" alt="ZoneDirector icon">
+          <i>Supports AP Models ZF2741, ZF2942, ZF7025, ZF7341, ZF7343, ZF7363, ZF7762, ZF7762-S, ZF7762-T, ZF7942, ZF7962</i>
+        </li>
 
-<li data-AP-Model="ZD1000, ZD3000, ZF2925, ZF2942, ZF7942, ZF2741">
-	<strong>ZoneDirector 7.1 (ZD1000, ZD3000) </strong><a target="_blank" href='https://support.ruckuswireless.com/documents/96-zonedirector-7-1-0-0-54-release-notes'>Release Notes</a>
-	<img src="img/zd_img.png">
-	<i>Supports AP Models ZF7942, ZF2942, ZF2925, ZF2741</i><br>
-	<i>ZD3000 7.1 firmware download no longer available</i>
-</li>
+        <li data-AP-Model="ZD1000, ZD3000, ZF2741, ZF2942, ZF7343, ZF7363, ZF7762, ZF7942, ZF7962">
+          <strong>ZoneDirector 9.0 (ZD1000, ZD3000) </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/175-zoneflex-9-0-0-0-102-release-notes">Release Notes</a>
+          <img src="img/zd_img.png" alt="ZoneDirector icon">
+          <i>Supports AP Models ZF2741, ZF2942, ZF7343, ZF7363, ZF7762, ZF7942, ZF7962</i><br>
+          <i>ZD3000 9.0 firmware download requires a Premium Support account</i>
+        </li>
 
+        <li data-AP-Model="ZD1000, ZD3000, ZF2741, ZF2942, ZF7343, ZF7363, ZF7762, ZF7942, ZF7962">
+          <strong>ZoneDirector 8.2 (ZD1000, ZD3000) </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/143-zonedirector-release-8-2-2-0-7-release-notes">Release Notes</a>
+          <img src="img/zd_img.png" alt="ZoneDirector icon">
+          <i>Supports AP Models ZF2741, ZF2942, ZF7343, ZF7363, ZF7762, ZF7942, ZF7962</i><br>
+          <i>ZD3000 8.2 firmware download requires a Premium Support account</i>
+        </li>
 
-<!--
+        <li data-AP-Model="ZD1000, ZD3000, ZF2925, ZF2942, ZF7942, ZF7962, ZF2741, ZF7762">
+          <strong>ZoneDirector 8.1 (ZD1000, ZD3000) </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/129-zonedirector-release-8-1-1-0-12-release-notes">Release Notes</a>
+          <img src="img/zd_img.png" alt="ZoneDirector icon">
+          <i>Supports AP Models ZF2925, ZF2942, ZF7942, ZF7962, ZF2741, ZF7762</i><br>
+          <i>ZD3000 8.1 firmware download requires a Premium Support account</i>
+        </li>
 
-<li data-AP-Model="">
-	<strong>Unleashed 200.</strong>
-	<img src="img/unl-logo.png">
-	<i>Scales upto 25 Access Points and 512 concurrent clients</i></br>
-	<i>Supports AP Models </i></br>
-</li>
+        <li data-AP-Model="ZD1000, ZD3000, ZF2925, ZF2942, ZF7942, ZF7962, ZF2741">
+          <strong>ZoneDirector 8.0 (ZD1000, ZD3000) </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/119-zonedirector-release-8-0-2-0-7-release-notes">Release Notes</a>
+          <img src="img/zd_img.png" alt="ZoneDirector icon">
+          <i>Supports AP Models ZF2925, ZF2942, ZF7942, ZF7962, ZF2741</i><br>
+          <i>ZD3000 8.0 firmware download requires a Premium Support account</i>
+        </li>
 
--->
-</ul>
-<p> Unleashed documentation : <a href="https://docs.commscope.com/bundle?labelkey=unl-200.10&name_filter.field=title&name_filter.value=&rpp=10&sort.field=title&sort.value=asc#">Click here</a></p>
-<p> FAQ about installation : <a href="https://docs.commscope.com/bundle/unleashed-200.10-troublshootingref/page/GUID-CE73C941-021E-4D96-8EE0-884222D1A74E.html">Click here</a></p>
-	</br><p>Adopted by Karthikeyan Krish <a href="https://www.linkedin.com/in/mkarthikeyan/">LinkedIn profile</a></p>
-	</br><p>Adopted from source <a href="http://luis-almeida.github.com/jPages/">jPages</a>, and author <i>Luís Almeida</i></p>
-</div>
-</div>
+        <li data-AP-Model="ZD1000, ZD3000, ZF2925, ZF2942, ZF7942, ZF2741">
+          <strong>ZoneDirector 7.1 (ZD1000, ZD3000) </strong><a target="_blank" href="https://support.ruckuswireless.com/documents/96-zonedirector-7-1-0-0-54-release-notes">Release Notes</a>
+          <img src="img/zd_img.png" alt="ZoneDirector icon">
+          <i>Supports AP Models ZF7942, ZF2942, ZF2925, ZF2741</i><br>
+          <i>ZD3000 7.1 firmware download no longer available</i>
+        </li>
+      </ul>
+    </div>
+  </div>
 
 
-<script>
-var _gaq=[['_setAccount','UA-30247115-1'],['_trackPageview']];
-(function(d,t){var g=d.createElement(t),s=d.getElementsByTagName(t)[0];
-g.src=('https:'==location.protocol?'//ssl':'//www')+'.google-analytics.com/ga.js';
-s.parentNode.insertBefore(g,s)}(document,'script'));
-</script>
+	<footer class="site-footer" role="contentinfo">
+        <div class="site-footer__top">
+          <div class="site-footer__brand">
+            <span class="site-footer__eyebrow">RUCKUS Compatibility Deck</span>
+            <p class="site-footer__summary">
+              Quick reference mapping Unleashed and ZoneDirector firmware releases to supported AP, switch, and controller models.
+            </p>
+          </div>
+          <div class="site-footer__actions">
+            <a class="site-footer__btn" href="https://support.ruckuswireless.com/" target="_blank" rel="noopener">Support Portal</a>
+            <a class="site-footer__btn site-footer__btn--ghost" href="#header">Back to Top</a>
+          </div>
+        </div>
+
+        <div class="site-footer__grid">
+          <div class="site-footer__col">
+            <h3>Documentation &amp; Setup</h3>
+            <ul class="site-footer__list">
+              <li><a href="https://docs.commscope.com/bundle?labelkey=unl-200.10&amp;name_filter.field=title&amp;name_filter.value=&amp;rpp=10&amp;sort.field=title&amp;sort.value=asc#" target="_blank" rel="noopener">Unleashed Documentation</a></li>
+              <li><a href="https://docs.commscope.com/bundle/unleashed-200.10-troublshootingref/page/GUID-CE73C941-021E-4D96-8EE0-884222D1A74E.html" target="_blank" rel="noopener">Installation &amp; Troubleshooting FAQ</a></li>
+            </ul>
+          </div>
+
+          <div class="site-footer__col">
+            <h3>Credits &amp; Attribution</h3>
+            <ul class="site-footer__list">
+              <li>Adopted by <a href="https://www.linkedin.com/in/mkarthikeyan/" target="_blank" rel="noopener">Karthikeyan Krish</a></li>
+              <li>UI baseline inspired by <a href="http://luis-almeida.github.io/jPages/" target="_blank" rel="noopener">jPages</a> (Lu&iacute;s Almeida)</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="site-footer__bottom">
+          <span>Verify EOS/EOL &amp; upgrade paths against official release notes before production changes.</span>
+          <span class="site-footer__note">Ruckus Unleashed &amp; ZoneDirector Selector</span>
+        </div>
+    </footer>
+  <script src="js/ux-deck.js"></script>
+  <script>
+    var _gaq = [["_setAccount", "UA-30247115-1"], ["_trackPageview"]];
+    (function (d, t) {
+      var g = d.createElement(t), s = d.getElementsByTagName(t)[0];
+      g.src = ("https:" == location.protocol ? "//ssl" : "//www") + ".google-analytics.com/ga.js";
+      s.parentNode.insertBefore(g, s);
+    }(document, "script"));
+  </script>
+
 
 </body>
 </html>
