@@ -5,6 +5,7 @@
   var SELECTOR_LABEL_TEXT = "Select AP/ZD models";
   var UNL_FALLBACK_IMG = "img/unl-logo.png";
   var ZD_FALLBACK_IMG = "img/zd_img.png";
+  var THEME_STORAGE_KEY = "fwDeckTheme";
 
   var UPGRADE_HINTS = {
     "200.19": "Direct upgrade supported from 200.15+; verify AP/ICX matrix before maintenance window.",
@@ -139,6 +140,30 @@
     });
   }
 
+  function initThemeToggle() {
+    var $themeBtn = $("#themeToggle");
+    if (!$themeBtn.length) return;
+
+    function syncLabel() {
+      var isLight = document.documentElement.getAttribute("data-theme") === "light";
+      $themeBtn.text(isLight ? "Dark Mode" : "Light Mode");
+    }
+
+    syncLabel();
+
+    $themeBtn.on("click", function () {
+      var isLight = document.documentElement.getAttribute("data-theme") === "light";
+      var next = isLight ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", next);
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, next);
+      } catch (e) {
+        // Ignore storage restrictions (e.g., private browsing / file:// policies)
+      }
+      syncLabel();
+    });
+  }
+
   $(function () {
     var $container = $("#container");
     if (!$container.length) return;
@@ -146,6 +171,7 @@
     hydrateCards($container);
     renameSelectorLabel();
     syncSelectedChips($container);
+    initThemeToggle();
 
     $(document).on("click", "#placeHolder, #reset", function () {
       window.setTimeout(function () {
