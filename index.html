@@ -130,6 +130,16 @@
     });
   </script>
 
+  <script>
+    (function () {
+      var saved = localStorage.getItem("fwDeckTheme");
+      if (saved === "light" || saved === "dark") {
+        document.documentElement.setAttribute("data-theme", saved);
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="css/style.css">
+
   <!-- Cloudflare Web Analytics -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "646c82f141da49e39aa605946e035ee7"}'></script>
 </head>
@@ -142,12 +152,14 @@
         <span class="site-header__eyebrow">Karthikeyan Krish</span>
         <h1>Unleashed &amp; ZoneDirector Firmware Selector</h1>
       </div>
-      <div class="site-header__meta">
-        <span id="headerCardCount" class="site-header__pill">Loading releases…</span>
-        <a class="site-header__link" href="https://support.ruckuswireless.com/" target="_blank" rel="noopener">Support Portal</a>
-      </div>
-    </div>
-  </header>
+
+		<div class="site-header__meta">
+		<span id="headerCardCount" class="site-header__pill">Loading releases…</span>
+		<button type="button" id="themeToggle" class="site-header__link site-header__theme-btn" aria-label="Switch color theme">
+			Light Mode
+		</button>
+		<a class="site-header__link" href="https://support.ruckuswireless.com/" target="_blank" rel="noopener">Support Portal</a>
+		</div>
 
   <div id="main" role="main">
     <div id="content" class="demo">
@@ -504,16 +516,17 @@
           <div class="site-footer__col">
             <h3>Documentation &amp; Setup</h3>
             <ul class="site-footer__list">
-              <li><a href="https://docs.commscope.com/bundle?labelkey=unl-200.10&amp;name_filter.field=title&amp;name_filter.value=&amp;rpp=10&amp;sort.field=title&amp;sort.value=asc#" target="_blank" rel="noopener">Unleashed Documentation</a></li>
-              <li><a href="https://docs.commscope.com/bundle/unleashed-200.10-troublshootingref/page/GUID-CE73C941-021E-4D96-8EE0-884222D1A74E.html" target="_blank" rel="noopener">Installation &amp; Troubleshooting FAQ</a></li>
+              <li><a href="https://docs.ruckusnetworks.com/prod/search?f.product-family_md=unl&filter=%2B(ditaMap_md%3Atrue%20OR%20extension_md%3Apdf)" target="_blank" rel="noopener">Unleashed Documentation</a></li>
+              <li><a href="https://docs.ruckusnetworks.com/prod/search?filter=%2BContent%5C+Type_md%3A%22Software+Upgrade+Guide%22+%2B%28ditaMap_md%3Atrue+OR+extension_md%3Apdf%29&f.product-family_md=unl" target="_blank" rel="noopener">Upgrade Guides</a></li>
+			  </a></li>
             </ul>
           </div>
 
           <div class="site-footer__col">
             <h3>Credits &amp; Attribution</h3>
             <ul class="site-footer__list">
-              <li>Adopted by <a href="https://www.linkedin.com/in/mkarthikeyan/" target="_blank" rel="noopener">Karthikeyan Krish</a></li>
-              <li>UI baseline inspired by <a href="http://luis-almeida.github.io/jPages/" target="_blank" rel="noopener">jPages</a> (Lu&iacute;s Almeida)</li>
+              <li>Developed by <a href="https://www.linkedin.com/in/mkarthikeyan/" target="_blank" rel="noopener">Karthikeyan Krish</a></li>
+              <li>Thanks to <a href="https://luis-almeida.github.io/filtrify/" target="_blank" rel="noopener">Filtrify</a> (Lu&iacute;s Almeida) for plugin</li>
             </ul>
           </div>
         </div>
